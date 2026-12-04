@@ -18,8 +18,12 @@ self.addEventListener('activate', e => {
 // Network-first strategy: always try network, fall back to cache for navigation
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url)
-  // Don't intercept API calls — always go to network
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/events/')) return
+  // Don't intercept API calls or container-generated runtime config.
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/events/') ||
+    url.pathname === '/runtime-config.js'
+  ) return
 
   if (e.request.mode === 'navigate') {
     e.respondWith(

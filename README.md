@@ -163,10 +163,17 @@ curl -O https://raw.githubusercontent.com/thefunkygibbon/InSpectre/main/docker-c
 # Edit docker-compose.deploy.yml — change POSTGRES_PASSWORD and SECRET_KEY
 # Raspberry Pi only:  echo "INSPECTRE_TAG=raspi" >> .env
 # Optional custom web port: echo "FRONTEND_PORT=8080" >> .env
+# Optional browser defaults:
+#   DEFAULT_SKIN=spectre|phantom
+#   DEFAULT_THEME=auto|dark|light
 docker compose -f docker-compose.deploy.yml up -d
 ```
 
 Open `http://localhost:<FRONTEND_PORT>` using your configured `FRONTEND_PORT` (default: **3000**) and complete the setup wizard.
+
+`DEFAULT_SKIN` and `DEFAULT_THEME` are used only when a browser has no saved
+appearance preference. Existing `localStorage` selections take precedence, and
+`auto` follows the browser/operating-system color preference.
 
 ### Building from source (developers)
 

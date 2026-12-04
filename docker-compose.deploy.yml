@@ -6,7 +6,8 @@
 #  1. Change POSTGRES_PASSWORD (search for CHANGE_ME_DB_PASSWORD)
 #  2. Change SECRET_KEY        (search for CHANGE_ME_SECRET_KEY)
 #     Generate one with:  openssl rand -hex 32
-#  3. Optionally set DATA_DIR, FRONTEND_PORT, IP_RANGE, and INTERFACE below.
+#  3. Optionally set DATA_DIR, FRONTEND_PORT, DEFAULT_SKIN, DEFAULT_THEME,
+#     IP_RANGE, and INTERFACE below.
 #  4. Choose your architecture by setting INSPECTRE_TAG:
 #       INSPECTRE_TAG=latest  → x86-64 / Intel / AMD (default)
 #       INSPECTRE_TAG=raspi   → Raspberry Pi / ARM64
@@ -113,6 +114,9 @@ services:
     image: thefunkygibbon/inspectre-frontend:${INSPECTRE_TAG:-latest}
     container_name: inspectre-frontend
     restart: always
+    environment:
+      DEFAULT_SKIN: ${DEFAULT_SKIN:-phantom}
+      DEFAULT_THEME: ${DEFAULT_THEME:-dark}
     ports:
       - "${FRONTEND_PORT:-3000}:80"
     depends_on:

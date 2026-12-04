@@ -53,6 +53,9 @@ services:
     image: inspectre-frontend:amd64
     container_name: inspectre-frontend
     restart: unless-stopped
+    environment:
+      - DEFAULT_SKIN=${DEFAULT_SKIN:-phantom}
+      - DEFAULT_THEME=${DEFAULT_THEME:-dark}
     ports:
       - "3000:80"
     labels:
