@@ -99,6 +99,12 @@
           <li>Write a <code class="mono">.env</code> file and start the whole stack with <code class="mono">docker compose up -d</code></li>
         </ul>
         <p>When it finishes, open the address printed by the installer (default: <strong>http://localhost:3000</strong>, or the host's IP) and complete the first-run setup wizard.</p>
+        <h3>Updating</h3>
+        <p>For an installer-managed deployment, update without replacing your configuration or data:</p>
+        <div class="code">
+          <pre><code><span class="p">curl -fsSL https://raw.githubusercontent.com/thefunkygibbon/InSpectre/main/inspectre-install.sh | bash -s -- update "$HOME/inspectre"</span></code></pre>
+        </div>
+        <p>This preserves <code class="mono">.env</code>, database and scanner data; backs up the old Compose file; pulls current images; and recreates changed containers.</p>
 
         <h2 id="dockerhub">Manual deployment (advanced)</h2>
         <p>If you'd rather not use the installer, you can deploy the pre-built Docker Hub images by hand. Set <code class="mono">INSPECTRE_TAG=raspi</code> on a Raspberry&nbsp;Pi / ARM64 host, or leave it as <code class="mono">latest</code> for x86-64.</p>

@@ -1,2 +1,2 @@
 # AUTO-GENERATED — do not edit. Source of truth: /VERSION. Run scripts/sync-version.sh.
-__version__ = "1.6"
+__version__ = "1.6.1"

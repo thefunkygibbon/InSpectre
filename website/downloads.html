@@ -74,6 +74,12 @@
       </div>
       <div class="callout">The installer checks all prerequisites (Docker, Docker Compose v2, curl, openssl), asks whether you're installing on <strong>x64</strong> or <strong>Raspberry&nbsp;Pi</strong> and pulls the matching images, asks for an install directory and web port, generates secure passwords and secret keys, optionally lets you set your IP range and interface, then starts the stack automatically — no git clone and no building required.</div>
 
+      <h3 style="color:var(--brand-light);margin-top:28px;">Updating an installer-based deployment</h3>
+      <div class="code">
+        <pre><code><span class="p">curl -fsSL https://raw.githubusercontent.com/thefunkygibbon/InSpectre/main/inspectre-install.sh | bash -s -- update "$HOME/inspectre"</span></code></pre>
+      </div>
+      <p>This preserves the existing <code class="mono">.env</code> and data, downloads the latest Compose file, backs up the old one, pulls current images, and recreates only changed services.</p>
+
       <h3 style="color:var(--brand-light);margin-top:28px;">Or pull manually from Docker Hub</h3>
       <div class="code">
         <div class="code-head"><span>bash — manual Docker Hub deploy</span><button data-copy>copy</button></div>

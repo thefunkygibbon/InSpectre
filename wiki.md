@@ -284,6 +284,16 @@ docker compose -f docker-compose.deploy.yml up -d
 
 5. Open your browser and navigate to **http://localhost:3000** (or the host's IP). If you set `FRONTEND_PORT`, use that port instead. Complete the first-run setup wizard to create your admin account and finalise configuration.
 
+**Updating an installer-managed deployment:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/thefunkygibbon/InSpectre/main/inspectre-install.sh |
+  bash -s -- update "$HOME/inspectre"
+```
+
+This preserves `.env` and persistent data, backs up the previous Compose file,
+pulls updated images, and recreates only changed services.
+
 **Updating:**
 
 ```bash

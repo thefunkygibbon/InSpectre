@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# InSpectre interactive installer
-# Downloads docker-compose.deploy.yml, prompts for configuration,
-# writes a .env file, and starts the stack.
+# InSpectre interactive installer and updater.
+# With no arguments, installs a new stack. Use "update [directory]" to update
+# an existing Docker Hub installation without replacing its .env or data.
 set -euo pipefail
 
 
@@ -18,6 +18,78 @@ header() { echo -e "\n${CYAN}==> $1${NC}"; }
 ok()     { echo -e "${GREEN}✔  $1${NC}"; }
 warn()   { echo -e "${YELLOW}⚠  $1${NC}"; }
 die()    { echo -e "${RED}✖  $1${NC}" >&2; exit 1; }
+
+action="${1:-install}"
+case "$action" in
+  install|update) ;;
+  *) die "Usage: $0 [install|update] [install-directory]" ;;
+esac
+
+update_installation() {
+  local install_dir="${1:-}"
+  local compose_tmp compose_backup ip_range iface
+
+  if [ -z "$install_dir" ]; then
+    read -rp "  Install directory to update [${DEFAULT_DIR}]: " install_dir </dev/tty
+    install_dir="${install_dir:-$DEFAULT_DIR}"
+  fi
+  install_dir="${install_dir/#\~/$HOME}"
+
+  [ -d "$install_dir" ] || die "Install directory does not exist: $install_dir"
+  [ -f "$install_dir/.env" ] || die "Missing $install_dir/.env — this does not look like an installer-managed deployment."
+
+  header "Updating existing installation"
+  echo "  Location : $install_dir"
+  echo "  Existing .env and persistent data will be preserved."
+  compose_tmp="$(mktemp)"
+  if ! curl -fsSL "$DEPLOY_YML_URL" -o "$compose_tmp"; then
+    rm -f "$compose_tmp"
+    die "Could not download the latest docker-compose.deploy.yml."
+  fi
+
+  ip_range="$(sed -n 's/^IP_RANGE=//p' "$install_dir/.env" | tail -n1)"
+  iface="$(sed -n 's/^INTERFACE=//p' "$install_dir/.env" | tail -n1)"
+  if [ -n "$ip_range" ]; then
+    sed -i "s|# IP_RANGE: \"192.168.1.0/24\"|IP_RANGE: \"${ip_range}\"|" "$compose_tmp"
+  fi
+  if [ -n "$iface" ]; then
+    sed -i "s|# INTERFACE: \"eth0\"|INTERFACE: \"${iface}\"|" "$compose_tmp"
+  fi
+  sed -i 's|"3000:80"|"${FRONTEND_PORT:-3000}:80"|' "$compose_tmp"
+
+  cd "$install_dir"
+  compose_backup="docker-compose.deploy.yml.bak-$(date +%Y%m%d-%H%M%S)"
+  if [ -f docker-compose.deploy.yml ]; then
+    cp docker-compose.deploy.yml "$compose_backup"
+  else
+    compose_backup=""
+  fi
+  mv "$compose_tmp" docker-compose.deploy.yml
+  if [ -n "$compose_backup" ]; then
+    ok "Updated docker-compose.deploy.yml (backup: $compose_backup)"
+  else
+    ok "Restored docker-compose.deploy.yml from the latest release"
+  fi
+
+  echo "  Validating Compose configuration..."
+  docker compose -f docker-compose.deploy.yml config -q ||
+    {
+      if [ -n "$compose_backup" ]; then
+        cp "$compose_backup" docker-compose.deploy.yml
+        die "The updated Compose configuration is invalid. Restored your previous file; backup: $compose_backup."
+      fi
+      rm -f docker-compose.deploy.yml
+      die "The downloaded Compose configuration is invalid. No existing file was replaced."
+    }
+  echo "  Pulling updated images..."
+  docker compose -f docker-compose.deploy.yml pull
+  echo "  Recreating changed containers..."
+  docker compose -f docker-compose.deploy.yml up -d --remove-orphans
+
+  ok "InSpectre update complete"
+  echo "  .env and database/storage data were not replaced."
+  echo "  View logs: docker compose -f docker-compose.deploy.yml logs -f"
+}
 
 echo ""
 echo -e "${CYAN}  ██╗███╗   ██╗███████╗██████╗ ███████╗ ██████╗████████╗██████╗ ███████╗${NC}"
@@ -82,19 +154,26 @@ else
   MISSING=1
 fi
 
-# openssl
-if command -v openssl &>/dev/null; then
-  ok "openssl found"
-else
-  warn "openssl is required (used to generate secure passwords) but not installed."
-  echo "      Install : sudo apt-get install openssl   (or your distro's equivalent)"
-  MISSING=1
+if [ "$action" = "install" ]; then
+  # openssl is only needed when generating install credentials.
+  if command -v openssl &>/dev/null; then
+    ok "openssl found"
+  else
+    warn "openssl is required (used to generate secure passwords) but not installed."
+    echo "      Install : sudo apt-get install openssl   (or your distro's equivalent)"
+    MISSING=1
+  fi
 fi
 
 if [ "$MISSING" -ne 0 ]; then
   die "One or more prerequisites are missing. Please install them and re-run this script."
 fi
 ok "All prerequisites satisfied"
+
+if [ "$action" = "update" ]; then
+  update_installation "${2:-}"
+  exit 0
+fi
 
 # ── Architecture / platform selection ───────────────────────
 header "Platform selection"
@@ -165,10 +244,20 @@ else
 fi
 cd "$INSTALL_DIR"
 
+if [ -f ".env" ]; then
+  warn "This looks like an existing installation."
+  read -rp "  Update it while preserving .env and data? [Y/n]: " UPDATE_CONFIRM </dev/tty
+  if [[ -z "$UPDATE_CONFIRM" || "$UPDATE_CONFIRM" =~ ^[Yy]$ ]]; then
+    update_installation "$INSTALL_DIR"
+    exit 0
+  fi
+  die "Aborted to protect the existing .env file. Run: $0 update \"$INSTALL_DIR\""
+fi
+
 # ── Download compose file ────────────────────────────────────
 header "Downloading docker-compose.deploy.yml"
 if [ -f "docker-compose.deploy.yml" ]; then
-  warn "docker-compose.deploy.yml already exists — skipping download."
+  warn "Existing Compose file found with no .env; keeping the existing file."
 else
   curl -fsSL "$DEPLOY_YML_URL" -o docker-compose.deploy.yml
   ok "Downloaded docker-compose.deploy.yml"
@@ -258,6 +347,6 @@ echo "  Useful commands (run from ${INSTALL_DIR}):"
 echo "    cd ${INSTALL_DIR}"
 echo "    docker compose -f docker-compose.deploy.yml logs -f      # view logs"
 echo "    docker compose -f docker-compose.deploy.yml down         # stop"
-echo "    docker compose -f docker-compose.deploy.yml pull && \\"
-echo "      docker compose -f docker-compose.deploy.yml up -d      # update to latest"
+echo "    curl -fsSL ${DEPLOY_YML_URL%docker-compose.deploy.yml}inspectre-install.sh | \\"
+echo "      bash -s -- update ${INSTALL_DIR}                         # update stack"
 echo ""

@@ -154,6 +154,27 @@ The installer will:
 
 When it finishes, open the address printed by the installer (default: **http://localhost:3000**) and complete the first-run setup wizard.
 
+### Updating a Docker Hub installation
+
+Do not use the normal install prompts on an existing installation. Run the
+installer in update mode:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/thefunkygibbon/InSpectre/main/inspectre-install.sh |
+  bash -s -- update "$HOME/inspectre"
+```
+
+Update mode preserves `.env`, PostgreSQL data, and persistent scanner data. It
+downloads and validates the latest deployment Compose file, keeps a timestamped
+backup of the old one, pulls the latest images for the selected architecture,
+and recreates changed containers.
+
+For an already-downloaded installer, use:
+
+```bash
+./inspectre-install.sh update "$HOME/inspectre"
+```
+
 ### Manual Docker Hub deploy (advanced)
 
 If you'd rather configure things by hand, pull the pre-built images directly. On a Raspberry Pi / ARM64 host, set `INSPECTRE_TAG=raspi`; on x86-64 leave it as the default `latest`.
