@@ -266,6 +266,7 @@ Example `.env` for a Raspberry Pi:
 INSPECTRE_TAG=raspi
 POSTGRES_PASSWORD=your-strong-password
 SECRET_KEY=your-64-char-hex-key
+FRONTEND_PORT=3000
 ```
 
 3. Optionally override network detection (leave commented out for auto-detection):
@@ -281,7 +282,7 @@ SECRET_KEY=your-64-char-hex-key
 docker compose -f docker-compose.deploy.yml up -d
 ```
 
-5. Open your browser and navigate to **http://localhost:3000** (or the host's IP). Complete the first-run setup wizard to create your admin account and finalise configuration.
+5. Open your browser and navigate to **http://localhost:3000** (or the host's IP). If you set `FRONTEND_PORT`, use that port instead. Complete the first-run setup wizard to create your admin account and finalise configuration.
 
 **Updating:**
 

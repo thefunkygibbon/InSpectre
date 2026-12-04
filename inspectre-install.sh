@@ -49,7 +49,14 @@ else
     echo "        sudo usermod -aG docker \$USER   (then log out and back in)"
     MISSING=1
   else
-    ok "Docker daemon is running"
+    DOCKER_SERVER_VERSION="$(docker info --format '{{.ServerVersion}}' 2>/dev/null || true)"
+    if [[ "$DOCKER_SERVER_VERSION" =~ ^([0-9]+)\. ]] &&
+       (( BASH_REMATCH[1] >= 24 )); then
+      ok "Docker Engine ${DOCKER_SERVER_VERSION} is running"
+    else
+      warn "Docker Engine 24+ is required (detected: ${DOCKER_SERVER_VERSION:-unknown})."
+      MISSING=1
+    fi
   fi
 fi
 
@@ -123,9 +130,10 @@ case "$PLATFORM_CHOICE" in
   *) die "Invalid selection '${PLATFORM_CHOICE}'. Choose 1 (x64) or 2 (raspberry)." ;;
 esac
 
-if { [ "$INSPECTRE_TAG" = "latest" ] && [ "$DETECTED" = "pi" ]; } || \
+if [ -z "$DETECTED" ] || \
+   { [ "$INSPECTRE_TAG" = "latest" ] && [ "$DETECTED" = "pi" ]; } || \
    { [ "$INSPECTRE_TAG" = "raspi"  ] && [ "$DETECTED" = "x64" ]; }; then
-  warn "You selected images for a different architecture than this host ($HOST_ARCH)."
+  warn "The selected image architecture may not match this host ($HOST_ARCH)."
   warn "The containers will fail to start unless this is intentional (e.g. emulation)."
   read -rp "  Continue anyway? [y/N]: " ARCH_CONFIRM </dev/tty
   [[ "$ARCH_CONFIRM" =~ ^[Yy]$ ]] || die "Aborted by user."
@@ -190,6 +198,16 @@ echo "  The probe can auto-detect your network interface and IP range from the"
 echo "  host's routing table. Override only if auto-detection picks the wrong NIC."
 read -rp "  Set IP_RANGE manually? (e.g. 192.168.1.0/24) [leave blank = auto]: " IP_RANGE_INPUT </dev/tty
 read -rp "  Set INTERFACE manually? (e.g. eth0) [leave blank = auto]: "          IFACE_INPUT </dev/tty
+while true; do
+  read -rp "  Web interface port [3000]: " FRONTEND_PORT_INPUT </dev/tty
+  FRONTEND_PORT_INPUT="${FRONTEND_PORT_INPUT:-3000}"
+  if [[ "$FRONTEND_PORT_INPUT" =~ ^[0-9]{1,5}$ ]] &&
+     (( 10#$FRONTEND_PORT_INPUT >= 1 && 10#$FRONTEND_PORT_INPUT <= 65535 )); then
+    FRONTEND_PORT="$((10#$FRONTEND_PORT_INPUT))"
+    break
+  fi
+  warn "Port must be a number between 1 and 65535."
+done
 
 # ── Write .env ───────────────────────────────────────────────
 header "Writing .env"
@@ -199,6 +217,7 @@ INSPECTRE_TAG=${INSPECTRE_TAG}
 POSTGRES_PASSWORD=${DB_PASS}
 SECRET_KEY=${SECRET_KEY}
 DATA_DIR=${INSTALL_DIR}/data
+FRONTEND_PORT=${FRONTEND_PORT}
 EOF
 
 if [ -n "$IP_RANGE_INPUT" ]; then
@@ -216,16 +235,19 @@ fi
 if [ -n "$IFACE_INPUT" ]; then
   sed -i "s|# INTERFACE: \"eth0\"|INTERFACE: \"${IFACE_INPUT}\"|" docker-compose.deploy.yml
 fi
+sed -i 's|"3000:80"|"${FRONTEND_PORT:-3000}:80"|' docker-compose.deploy.yml
 
 # ── Start the stack ──────────────────────────────────────────
 header "Starting InSpectre"
-echo "  Pulling images and starting containers (this may take a minute)..."
+echo "  Pulling images (this may take a minute)..."
+docker compose -f docker-compose.deploy.yml pull
+echo "  Starting containers..."
 docker compose -f docker-compose.deploy.yml up -d
 
 echo ""
 ok "InSpectre is running!"
 echo ""
-echo -e "  ${GREEN}Open your browser and go to:  http://localhost:3000${NC}"
+echo -e "  ${GREEN}Open your browser and go to:  http://localhost:${FRONTEND_PORT}${NC}"
 echo ""
 echo "  Complete the first-run setup wizard to create your admin account"
 echo "  and configure your network settings."

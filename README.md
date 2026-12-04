@@ -148,10 +148,11 @@ The installer will:
 - Detect your CPU architecture and ask whether to install **x64** or **Raspberry Pi** images (the `latest` or `raspi` image tags)
 - Prompt for an install directory and download `docker-compose.deploy.yml`
 - Generate a strong database password and JWT secret key automatically
+- Let you choose the host port for the web interface (default: `3000`)
 - Optionally let you set `IP_RANGE` and `INTERFACE` (otherwise auto-detected)
 - Write a `.env` file and start the whole stack
 
-When it finishes, open **http://localhost:3000** and complete the first-run setup wizard.
+When it finishes, open the address printed by the installer (default: **http://localhost:3000**) and complete the first-run setup wizard.
 
 ### Manual Docker Hub deploy (advanced)
 
@@ -161,10 +162,11 @@ If you'd rather configure things by hand, pull the pre-built images directly. On
 curl -O https://raw.githubusercontent.com/thefunkygibbon/InSpectre/main/docker-compose.deploy.yml
 # Edit docker-compose.deploy.yml — change POSTGRES_PASSWORD and SECRET_KEY
 # Raspberry Pi only:  echo "INSPECTRE_TAG=raspi" >> .env
+# Optional custom web port: echo "FRONTEND_PORT=8080" >> .env
 docker compose -f docker-compose.deploy.yml up -d
 ```
 
-Open **http://localhost:3000** and complete the setup wizard.
+Open `http://localhost:<FRONTEND_PORT>` using your configured `FRONTEND_PORT` (default: **3000**) and complete the setup wizard.
 
 ### Building from source (developers)
 
