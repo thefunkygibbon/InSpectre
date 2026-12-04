@@ -26,6 +26,9 @@ def _probe_client(**kwargs):
 
 async def _execute_block_bg(mac: str, ip: Optional[str], action: str) -> None:
     """Execute a block or unblock action via the probe, using the configured method."""
+    if action not in {"block", "unblock"}:
+        raise ValueError(f"Unknown block action: {action}")
+
     from database import SessionLocal
     from models import Setting
     from plugin_engine import get_decrypted_config
@@ -40,12 +43,12 @@ async def _execute_block_bg(mac: str, ip: Optional[str], action: str) -> None:
         db.close()
 
     if method == "arp" or not plugin_id:
-        endpoint = "block" if action == "block" else "unblock"
         async with _probe_client(timeout=10.0) as client:
-            resp = await client.post(
-                f"{PROBE_URL}/{endpoint}/{mac}",
-                json={"ip": ip} if ip else {},
-            )
+            url = f"{PROBE_URL}/block/{mac.lower()}"
+            if action == "block":
+                resp = await client.post(url, json={"ip": ip} if ip else {})
+            else:
+                resp = await client.delete(url)
             resp.raise_for_status()
         return
 

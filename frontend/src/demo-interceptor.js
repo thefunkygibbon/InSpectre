@@ -352,8 +352,15 @@ window.fetch = function demoFetch(input, init = {}) {
       try { bodyData = JSON.parse(init.body) } catch (_) {}
     }
 
+    if (url.includes('/docker/stack-logs/') && url.includes('/download')) {
+      return Promise.resolve(new Response(
+        'InSpectre demo log download is not available.\n',
+        { status: 200, headers: { 'Content-Type': 'text/plain' } },
+      ))
+    }
+
     // SSE endpoints — return a minimal readable stream that closes immediately
-    const sseEndpoints = ['/ping', '/traceroute', '/logs', '/trivy-scan', '/vuln-scan', '/scan-new-image', '/safe-update']
+    const sseEndpoints = ['/ping', '/traceroute', '/logs', '/docker/stack-logs/', '/trivy-scan', '/vuln-scan', '/scan-new-image', '/safe-update']
     if (sseEndpoints.some(ep => url.includes(ep))) {
       const stream = new ReadableStream({
         start(controller) {
