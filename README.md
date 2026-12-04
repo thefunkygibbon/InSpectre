@@ -163,10 +163,17 @@ curl -O https://raw.githubusercontent.com/thefunkygibbon/InSpectre/main/docker-c
 # Edit docker-compose.deploy.yml — change POSTGRES_PASSWORD and SECRET_KEY
 # Raspberry Pi only:  echo "INSPECTRE_TAG=raspi" >> .env
 # Optional custom web port: echo "FRONTEND_PORT=8080" >> .env
+# Optional browser defaults:
+#   DEFAULT_SKIN=spectre|phantom
+#   DEFAULT_THEME=auto|dark|light
 docker compose -f docker-compose.deploy.yml up -d
 ```
 
 Open `http://localhost:<FRONTEND_PORT>` using your configured `FRONTEND_PORT` (default: **3000**) and complete the setup wizard.
+
+`DEFAULT_SKIN` and `DEFAULT_THEME` are used only when a browser has no saved
+appearance preference. Existing `localStorage` selections take precedence, and
+`auto` follows the browser/operating-system color preference.
 
 ### Building from source (developers)
 
@@ -292,7 +299,7 @@ scripts/bump-version.sh set 2.1    # set an explicit version
 git config core.hooksPath .githooks
 ```
 
-With the hook active, commits on `test` increment the **patch** number and re-stamp generated files. After a push to `main`, GitHub Actions promotes the version to the next `MAJOR.MINOR` (for example, `1.2.56` becomes `1.3`), commits that version on `main`, and synchronizes the new release base to `test`. The next development commit then starts the new patch line (for example, `1.3.1`). This requires Actions to have permission to write repository contents. The frontend package and lockfile store the equivalent three-part version (`1.3.0`) because npm requires semver, while the app and backend report the short release version (`1.3`). Set `INSPECTRE_NO_VERSION_BUMP=1` to skip the test-branch bump for a single commit. `./inspectre.sh rebuild` also re-stamps from `VERSION` before building, so deployed images always carry the correct version.
+With the hook active, commits on `test` increment the **patch** number and re-stamp generated files. After a push to `main`, GitHub Actions promotes the version to the next `MAJOR.MINOR` (for example, `1.2.56` becomes `1.3`) and commits that version on `main`. It then fast-forwards `test` to that exact promoted commit, keeping both branches on the same history and preventing repeated version-file merge conflicts. The next development commit starts the new patch line (for example, `1.3.1`). If the merge already contains the next release line, the promotion workflow preserves it instead of incrementing twice. This requires Actions to have permission to write repository contents. The frontend package and lockfile store the equivalent three-part version (`1.3.0`) because npm requires semver, while the app and backend report the short release version (`1.3`). Set `INSPECTRE_NO_VERSION_BUMP=1` to skip the test-branch bump for a single commit. `./inspectre.sh rebuild` also re-stamps from `VERSION` before building, so deployed images always carry the correct version.
 
 ---
 

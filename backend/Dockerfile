@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         dnsutils \
         curl \
         ca-certificates \
+        tzdata \
     && TRIVY_VERSION=$(curl -s https://api.github.com/repos/aquasecurity/trivy/releases/latest \
         | grep '"tag_name"' | sed 's/.*"v\([^"]*\)".*/\1/' || echo "0.62.0") \
     && TRIVY_ARCH=$([ "$TARGETARCH" = "arm64" ] && echo "ARM64" || echo "64bit") \

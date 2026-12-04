@@ -53,7 +53,11 @@ async function streamSSE(path, onLine, signal) {
   const token   = getToken()
   const headers = token ? { Authorization: `Bearer ${token}` } : {}
   const res = await fetch(`${BASE}${path}`, { signal, headers })
-  if (!res.ok) throw new Error(`GET ${path} \u2192 ${res.status}`)
+  if (!res.ok) {
+    let detail = ''
+    try { detail = (await res.clone().json())?.detail || '' } catch (_) {}
+    throw new Error(`GET ${path} \u2192 ${res.status}${detail ? `: ${detail}` : ''}`)
+  }
   const reader  = res.body.getReader()
   const decoder = new TextDecoder()
   let buf = ''
@@ -102,6 +106,26 @@ async function streamSSEPost(path, body, onLine, signal) {
       }
     }
   }
+}
+
+async function downloadFile(path, filename) {
+  const token = getToken()
+  const headers = token ? { Authorization: `Bearer ${token}` } : {}
+  const res = await fetch(`${BASE}${path}`, { headers })
+  if (!res.ok) {
+    let detail = ''
+    try { detail = (await res.clone().json())?.detail || '' } catch (_) {}
+    throw new Error(`GET ${path} \u2192 ${res.status}${detail ? `: ${detail}` : ''}`)
+  }
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
 }
 
 // Long container operations run as backend jobs. The stream starts with
@@ -455,6 +479,8 @@ export const api = {
   dockerDelete:           (id)            => request('DELETE', `/docker/containers/${id}`),
   dockerUpdate:           (id)            => request('POST', `/docker/containers/${id}/update`),
   dockerLogs:             (id, tail, onLine, signal) => streamSSE(`/docker/containers/${id}/logs${tail ? `?tail=${tail}` : ''}`, onLine, signal),
+  systemLogs:             (component, tail, onLine, signal) => streamSSE(`/docker/stack-logs/${component}/stream?tail=${tail}`, onLine, signal),
+  downloadSystemLogs:     (component) => downloadFile(`/docker/stack-logs/${component}/download`, `inspectre-${component}-logs.txt`),
   dockerTrivyScan:        (id, onLine, signal)       => streamSSE(`/docker/containers/${id}/trivy-scan`, onLine, signal),
   dockerCompose:          (id)                       => request('GET',  `/docker/containers/${id}/compose`),
   dockerContainerNetworks:(id)            => request('GET',  `/docker/containers/${id}/networks`),

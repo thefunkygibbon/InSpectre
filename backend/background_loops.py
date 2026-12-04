@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import threading
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from sqlalchemy import text
@@ -160,8 +161,17 @@ async def _device_lifecycle_loop():
 _DAY_ABBREVS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 
-def _schedule_active_now(days_of_week: str, start_time: str, end_time: str) -> bool:
-    now_local = datetime.now()
+def _schedule_active_now(
+    days_of_week: str,
+    start_time: str,
+    end_time: str,
+    timezone_name: str = "UTC",
+) -> bool:
+    try:
+        now_local = datetime.now(ZoneInfo(timezone_name or "UTC"))
+    except ZoneInfoNotFoundError:
+        print(f"[block_schedule_loop] Unknown timezone {timezone_name!r}; schedule disabled", flush=True)
+        return False
     try:
         allowed_days = {d.strip().lower()[:3] for d in (days_of_week or "").split(",") if d.strip()}
         sh, sm = map(int, str(start_time).strip().split(":")[:2])
@@ -194,6 +204,8 @@ async def _block_schedule_loop():
         try:
             db = SessionLocal()
             try:
+                timezone_setting = db.get(Setting, "timezone")
+                schedule_timezone = (timezone_setting.value if timezone_setting else None) or "UTC"
                 try:
                     schedules = db.execute(text(
                         "SELECT id, mac_address, days_of_week, start_time, end_time, mac_addresses, tags, person_id, person_ids "
@@ -216,7 +228,7 @@ async def _block_schedule_loop():
                         else:
                             sched_id, mac, days, start, end, mac_addresses, sched_tags, person_id = sched
                             person_ids = []
-                        active = _schedule_active_now(days, start, end)
+                        active = _schedule_active_now(days, start, end, schedule_timezone)
 
                         target_macs = None
 
@@ -277,6 +289,12 @@ async def _block_schedule_loop():
                         is_blocked, is_sched_blocked, ip = dev
 
                         if should_block and not is_sched_blocked:
+                            if is_blocked:
+                                print(
+                                    f"[sched] leaving {mac} blocked by an existing non-schedule action",
+                                    flush=True,
+                                )
+                                continue
                             print(f"[sched] blocking {mac} ({ip}) via schedule", flush=True)
                             await _execute_block_bg(mac, ip, "block")
                             db.execute(text(

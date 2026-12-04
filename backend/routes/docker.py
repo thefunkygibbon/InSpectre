@@ -26,6 +26,38 @@ from plugins.security_audit import audit_docker_container, audit_proxmox_guest
 
 router = APIRouter()
 
+_INSPECTRE_LOG_CONTAINERS = {
+    "frontend": "inspectre-frontend",
+    "backend": "inspectre-web",
+    "database": "inspectre-db",
+    "probe": "inspectre-probe",
+}
+
+
+def _get_inspectre_log_names(component: str) -> list[str]:
+    if component == "combined":
+        return list(_INSPECTRE_LOG_CONTAINERS.values())
+    name = _INSPECTRE_LOG_CONTAINERS.get(component)
+    if not name:
+        raise HTTPException(404, "Unknown InSpectre log component")
+    return [name]
+
+
+def _iter_inspectre_logs(component: str, host: str):
+    names = _get_inspectre_log_names(component)
+    client = _make_docker_client(host)
+    try:
+        for name in names:
+            try:
+                container = client.containers.get(name)
+                for raw in container.logs(stream=True, follow=False, timestamps=True):
+                    line = raw.decode("utf-8", errors="replace").rstrip("\n")
+                    yield (f"[{name}] {line}\n" if component == "combined" else f"{line}\n").encode()
+            except Exception as exc:
+                yield f"[{name}] [ERROR] {exc}\n".encode()
+    finally:
+        client.close()
+
 
 # ---------------------------------------------------------------------------
 # Container host helpers
@@ -1063,6 +1095,91 @@ async def stream_docker_logs(container_id: str, tail: int = 100, db: Session = D
 
     return StreamingResponse(_gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/docker/stack-logs/{component}/stream")
+async def stream_inspectre_logs(
+    component: str,
+    tail: int = Query(500, ge=0, le=10_000),
+    db: Session = Depends(get_db),
+):
+    names = _get_inspectre_log_names(component)
+    docker_hosts = [h for h in _get_enabled_hosts(db) if h["type"] != "proxmox"]
+    host = docker_hosts[0]["url"] if docker_hosts else _get_docker_host(db)
+    per_container_tail = max(1, tail // len(names)) if tail else 0
+    line_queue: asyncio.Queue = asyncio.Queue()
+    loop = asyncio.get_event_loop()
+    stop_event = threading.Event()
+
+    def _stream_container(name: str):
+        client = None
+        try:
+            client = _make_docker_client(host)
+            container = client.containers.get(name)
+            for raw in container.logs(
+                stream=True,
+                follow=True,
+                tail=per_container_tail or "all",
+                timestamps=True,
+            ):
+                if stop_event.is_set():
+                    break
+                line = raw.decode("utf-8", errors="replace").rstrip("\n")
+                if component == "combined":
+                    line = f"[{name}] {line}"
+                loop.call_soon_threadsafe(line_queue.put_nowait, line)
+        except Exception as exc:
+            if not stop_event.is_set():
+                loop.call_soon_threadsafe(line_queue.put_nowait, f"[{name}] [ERROR] {exc}")
+        finally:
+            if client is not None:
+                client.close()
+            loop.call_soon_threadsafe(line_queue.put_nowait, None)
+
+    for name in names:
+        threading.Thread(
+            target=_stream_container,
+            args=(name,),
+            daemon=True,
+            name=f"inspectre-log-{name}",
+        ).start()
+
+    async def _gen():
+        completed = 0
+        try:
+            while completed < len(names):
+                try:
+                    line = await asyncio.wait_for(line_queue.get(), timeout=120)
+                except asyncio.TimeoutError:
+                    continue
+                if line is None:
+                    completed += 1
+                    continue
+                yield f"data: {line}\n\n"
+        finally:
+            stop_event.set()
+
+    return StreamingResponse(
+        _gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/docker/stack-logs/{component}/download")
+async def download_inspectre_logs(
+    component: str,
+    db: Session = Depends(get_db),
+):
+    _get_inspectre_log_names(component)
+    docker_hosts = [h for h in _get_enabled_hosts(db) if h["type"] != "proxmox"]
+    host = docker_hosts[0]["url"] if docker_hosts else _get_docker_host(db)
+    filename = f"inspectre-{component}-logs.txt"
+    return StreamingResponse(
+        _iter_inspectre_logs(component, host),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.websocket("/docker/containers/{container_id}/console")
