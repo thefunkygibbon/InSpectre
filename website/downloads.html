@@ -72,7 +72,7 @@
         <pre><code><span class="c"># Downloads and starts InSpectre interactively</span>
 <span class="p">curl -fsSL https://raw.githubusercontent.com/thefunkygibbon/InSpectre/main/inspectre-install.sh | bash</span></code></pre>
       </div>
-      <div class="callout">The installer checks all prerequisites (Docker, Docker Compose v2, curl, openssl), asks whether you're installing on <strong>x64</strong> or <strong>Raspberry&nbsp;Pi</strong> and pulls the matching images, asks for an install directory, generates secure passwords and secret keys, optionally lets you set your IP range and interface, then starts the stack automatically — no git clone and no building required.</div>
+      <div class="callout">The installer checks all prerequisites (Docker, Docker Compose v2, curl, openssl), asks whether you're installing on <strong>x64</strong> or <strong>Raspberry&nbsp;Pi</strong> and pulls the matching images, asks for an install directory and web port, generates secure passwords and secret keys, optionally lets you set your IP range and interface, then starts the stack automatically — no git clone and no building required.</div>
 
       <h3 style="color:var(--brand-light);margin-top:28px;">Or pull manually from Docker Hub</h3>
       <div class="code">
@@ -82,11 +82,12 @@ curl -O https://raw.githubusercontent.com/thefunkygibbon/InSpectre/main/docker-c
 
 <span class="c"># 2. Edit — change POSTGRES_PASSWORD and SECRET_KEY</span>
 <span class="c">#    Generate a key: openssl rand -hex 32</span>
+<span class="c">#    Optional: echo "FRONTEND_PORT=8080" >> .env</span>
 
 <span class="c"># 3. Start</span>
 <span class="p">docker compose -f docker-compose.deploy.yml up -d</span>
 
-<span class="c"># 4. Open http://localhost:3000 and complete the wizard</span></code></pre>
+<span class="c"># 4. Open http://localhost:3000 (or FRONTEND_PORT) and complete the wizard</span></code></pre>
       </div>
 
       <p class="comment" style="margin-top:22px;"># docker hub images</p>
