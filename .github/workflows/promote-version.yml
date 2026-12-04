@@ -25,7 +25,8 @@ jobs:
       - name: Promote release version
         id: release
         run: |
-          ./scripts/bump-version.sh release
+          previous_version="$(git show "${{ github.event.before }}:VERSION")"
+          ./scripts/bump-version.sh release "$previous_version"
           echo "VERSION=$(cat VERSION)" >> "$GITHUB_OUTPUT"
           git add VERSION backend/_version.py probe/_version.py frontend/src/version.js frontend/package.json frontend/package-lock.json
           git commit -m "chore: promote release version $(cat VERSION)"
